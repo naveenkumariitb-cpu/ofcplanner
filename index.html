@@ -223,15 +223,15 @@ function sumOfficeworkEntries(rec){
   const seen = new Set();
   const isOfficework = name => typeof name === 'string' && /^officework/i.test(name.trim());
   const toNum = val => {
-    if(typeof val === 'number' && !Number.isNaN(val) && Number.isFinite(val)) return Math.max(0, val);
-    if(typeof val === 'string' && val.trim() !== ''){
-      const n = Number(val);
-      if(!Number.isNaN(n) && Number.isFinite(n)) return Math.max(0, n);
+    if(typeof val === 'number' && Number.isFinite(val)) return Math.max(0, val);
+    if(typeof val === 'string'){
+      const m = val.trim().match(/^(\d+(?:\.\d+)?)/);
+      if(m) return Math.max(0, Number(m[1]));
     }
     return null;
   };
   const walk = (node, depth) => {
-    if(!node || typeof node !== 'object' || depth > 5 || seen.has(node)) return;
+    if(!node || typeof node !== 'object' || depth > 6 || seen.has(node)) return;
     seen.add(node);
     if(Array.isArray(node)){
       node.forEach(item => {
@@ -528,7 +528,7 @@ async function fetchCloudMobileData() {
     const rec = data?.record;
 
     const summedMins = sumOfficeworkEntries(rec);
-    const mins = typeof summedMins === 'number' ? summedMins : rec?.officeworkDuration;
+    const mins = summedMins !== null ? summedMins : rec?.officeworkDuration;
     if (typeof mins === 'number') {
       latestCloudOfficeworkMins = mins;
       const h = Math.floor(mins / 60), m = mins % 60;
