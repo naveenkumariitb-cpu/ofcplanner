@@ -218,47 +218,16 @@ const $=id=>document.getElementById(id);
 
 function sumOfficeworkEntries(rec){
   if(!rec || typeof rec !== 'object') return null;
-  let total = 0;
-  let found = false;
-  const seen = new Set();
-  const isOfficework = name => typeof name === 'string' && /^officework/i.test(name.trim());
-  const toNum = val => {
-    if(typeof val === 'number' && Number.isFinite(val)) return Math.max(0, val);
-    if(typeof val === 'string'){
-      const m = val.trim().match(/^(\d+(?:\.\d+)?)/);
-      if(m) return Math.max(0, Number(m[1]));
-    }
-    return null;
-  };
-  const walk = (node, depth) => {
-    if(!node || typeof node !== 'object' || depth > 6 || seen.has(node)) return;
-    seen.add(node);
-    if(Array.isArray(node)){
-      node.forEach(item => {
-        if(!item || typeof item !== 'object') return;
-        const label = item.title ?? item.name ?? item.label ?? item.key ?? '';
-        const dur = toNum(item.duration ?? item.minutes ?? item.mins ?? item.durationMinutes ?? item.value);
-        if(isOfficework(label) && dur !== null){
-          total += dur;
-          found = true;
-        }
-        walk(item, depth + 1);
-      });
-      return;
-    }
-    Object.entries(node).forEach(([key, val]) => {
-      if(key === 'officeworkDuration') return;
-      const numVal = toNum(val);
-      if(isOfficework(key) && numVal !== null){
-        total += numVal;
-        found = true;
-      } else if(val && typeof val === 'object'){
-        walk(val, depth + 1);
-      }
-    });
-  };
-  walk(rec, 0);
-  return found ? total : null;
+  if(Array.isArray(rec.officeworkEntries)){
+    return rec.officeworkEntries.reduce((sum, item) => {
+      if(!item || typeof item !== 'object') return sum;
+      const label = item.title ?? item.name ?? item.label ?? '';
+      if(!/^officework/i.test(String(label).trim())) return sum;
+      const n = Number(item.duration ?? item.minutes ?? item.mins ?? item.value);
+      return sum + (Number.isFinite(n) ? Math.max(0, n) : 0);
+    }, 0);
+  }
+  return typeof rec.officeworkDuration === 'number' ? rec.officeworkDuration : null;
 }
 
 function updateSyncBadge(mode = 'synced'){
