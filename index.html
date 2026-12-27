@@ -216,6 +216,36 @@ let isSyncing=false;
 
 const $=id=>document.getElementById(id);
 
+function sumOfficeworkEntries(rec){
+  if(!rec || typeof rec !== 'object') return null;
+  let total = 0;
+  let found = false;
+  const isOfficework = name => typeof name === 'string' && /^officework/i.test(name.trim());
+  const addFromList = list => {
+    if(!Array.isArray(list)) return;
+    list.forEach(item => {
+      if(!item || typeof item !== 'object') return;
+      const label = item.title ?? item.name ?? item.label ?? '';
+      if(isOfficework(label) && typeof item.duration === 'number' && !Number.isNaN(item.duration)){
+        total += Math.max(0, item.duration);
+        found = true;
+      }
+    });
+  };
+  addFromList(rec.tasks);
+  addFromList(rec.archivedTasks);
+  Object.entries(rec).forEach(([key, val]) => {
+    if(key === 'tasks' || key === 'archivedTasks') return;
+    if(Array.isArray(val)){
+      addFromList(val);
+    } else if(isOfficework(key) && typeof val === 'number' && !Number.isNaN(val)){
+      total += Math.max(0, val);
+      found = true;
+    }
+  });
+  return found ? total : null;
+}
+
 function updateSyncBadge(mode = 'synced'){
   const badge = $('syncStatusBadge');
   if(!badge) return;
@@ -482,7 +512,8 @@ async function fetchCloudMobileData() {
     const data = await res.json();
     const rec = data?.record;
 
-    const mins = rec?.officeworkDuration;
+    const summedMins = sumOfficeworkEntries(rec);
+    const mins = typeof summedMins === 'number' ? summedMins : rec?.officeworkDuration;
     if (typeof mins === 'number') {
       latestCloudOfficeworkMins = mins;
       const h = Math.floor(mins / 60), m = mins % 60;
