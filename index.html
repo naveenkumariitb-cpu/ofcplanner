@@ -220,29 +220,44 @@ function sumOfficeworkEntries(rec){
   if(!rec || typeof rec !== 'object') return null;
   let total = 0;
   let found = false;
+  const seen = new Set();
   const isOfficework = name => typeof name === 'string' && /^officework/i.test(name.trim());
-  const addFromList = list => {
-    if(!Array.isArray(list)) return;
-    list.forEach(item => {
-      if(!item || typeof item !== 'object') return;
-      const label = item.title ?? item.name ?? item.label ?? '';
-      if(isOfficework(label) && typeof item.duration === 'number' && !Number.isNaN(item.duration)){
-        total += Math.max(0, item.duration);
+  const toNum = val => {
+    if(typeof val === 'number' && !Number.isNaN(val) && Number.isFinite(val)) return Math.max(0, val);
+    if(typeof val === 'string' && val.trim() !== ''){
+      const n = Number(val);
+      if(!Number.isNaN(n) && Number.isFinite(n)) return Math.max(0, n);
+    }
+    return null;
+  };
+  const walk = (node, depth) => {
+    if(!node || typeof node !== 'object' || depth > 5 || seen.has(node)) return;
+    seen.add(node);
+    if(Array.isArray(node)){
+      node.forEach(item => {
+        if(!item || typeof item !== 'object') return;
+        const label = item.title ?? item.name ?? item.label ?? item.key ?? '';
+        const dur = toNum(item.duration ?? item.minutes ?? item.mins ?? item.durationMinutes ?? item.value);
+        if(isOfficework(label) && dur !== null){
+          total += dur;
+          found = true;
+        }
+        walk(item, depth + 1);
+      });
+      return;
+    }
+    Object.entries(node).forEach(([key, val]) => {
+      if(key === 'officeworkDuration') return;
+      const numVal = toNum(val);
+      if(isOfficework(key) && numVal !== null){
+        total += numVal;
         found = true;
+      } else if(val && typeof val === 'object'){
+        walk(val, depth + 1);
       }
     });
   };
-  addFromList(rec.tasks);
-  addFromList(rec.archivedTasks);
-  Object.entries(rec).forEach(([key, val]) => {
-    if(key === 'tasks' || key === 'archivedTasks') return;
-    if(Array.isArray(val)){
-      addFromList(val);
-    } else if(isOfficework(key) && typeof val === 'number' && !Number.isNaN(val)){
-      total += Math.max(0, val);
-      found = true;
-    }
-  });
+  walk(rec, 0);
   return found ? total : null;
 }
 
