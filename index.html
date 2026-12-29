@@ -779,7 +779,17 @@ function render(){
     tr.querySelector('.duration-btn').onclick=()=>openClock(task.id);
     tr.querySelector('.done-btn').onclick=()=>{task.done=!task.done;persist();render();};
     tr.querySelector('.copy-btn').onclick=()=>{
-      const copy={id:makeId(), title:task.title+' (Copy)', duration:task.duration, done:false};
+      const trimmed=task.title.trim();
+      const match=trimmed.match(/^(.*?)(\d+)$/);
+      const baseTitle=(match?match[1]:trimmed).trim()||trimmed;
+      const escaped=baseTitle.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      const allTitles=[...state.tasks,...state.archivedTasks].map(t=>t.title.trim());
+      const existingNums=allTitles
+       .map(title=>title.match(new RegExp(`^${escaped}(\\d+)$`,'i')))
+       .filter(Boolean)
+       .map(m=>Number(m[1]));
+      const nextNum=(existingNums.length?Math.max(...existingNums):0)+1;
+      const copy={id:makeId(), title:`${baseTitle.toLowerCase()}${nextNum}`, duration:task.duration, done:false};
       const i=state.tasks.findIndex(t=>t.id===task.id);
       state.tasks.splice(i+1,0,copy);
       persist(); render();
